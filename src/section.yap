@@ -73,7 +73,7 @@ fn Section::GenStrTab(ctx, stuff)
     // write sections names
     Section::GenStrtabEntry(ctx, stuff, ".strtab");
     Section::GenStrtabEntry(ctx, stuff, ".symtab");
-    Section::GenStrtabEntry(ctx, stuff, ".all");
+    Section::GenStrtabEntry(ctx, stuff, ".text");
 
     put stuff.Section::Stuff::STR_TAB_END_PTR = Enc::Addr(ctx);
 }
