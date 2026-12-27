@@ -383,6 +383,7 @@ lab asm_load_param;
 
 lab asm_store_param;
     put passing_reg  = passing_regs.arg;
+    jump loop ~ Enc::Regs::RAX == passing_reg;
     Enc::MOV_RM64_R64(ctx, passing_reg, Enc::Regs::RAX, Enc::Mode::NORMAL);
     jump loop;
 
