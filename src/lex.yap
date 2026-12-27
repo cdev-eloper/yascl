@@ -196,6 +196,7 @@ fn Lex::Tokenize(path)
     put state_char    = Bool::FALSE;
     put lineno = 1;
     put last = Lex::Kind::NONE;
+    put last_lineno_unlocked = 1;
 
     // current and previous character escapement states
     put curr_state_escape  = Bool::FALSE;
@@ -223,6 +224,10 @@ fn Lex::Tokenize(path)
         put unlocked = Bool::Not(state_comment)
                      & Bool::Not(state_string)
                      & Bool::Not(state_char);
+
+        jump locked ~ Bool::Not(unlocked);
+            put last_lineno_unlocked = lineno;
+        lab locked;
 
         // can emit!
         put emit = transition & unlocked;
@@ -286,8 +291,20 @@ fn Lex::Tokenize(path)
     put stream.Lex::Streamer::LIMIT  = Dyn::Size(tokens);
     put stream.Lex::Streamer::INDEX  = 0;
 
+    // check if lexer is in invalid state and error
+        auto Lex::Info ~ err_info;
+        put err_info.Lex::Info::LINENO = last_lineno_unlocked;
+        put err_info.Lex::Info::PATH   = path;
+    jump error_in_string ~ state_string;
+    jump error_in_char   ~ state_char;
+
     Chunk::Void(tokens);
     return stream;
+
+lab error_in_string;
+    Error::LexError(err_info, "Unclosed string literal");
+lab error_in_char;
+    Error::LexError(err_info, "Unclosed character literal");
 }
 
 
