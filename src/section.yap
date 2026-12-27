@@ -116,7 +116,7 @@ fn Section::GenSymTab(ctx, stuff)
         Enc::Push32(ctx, offset); // st_name
         Enc::Push8 (ctx, 16 | 2); // st_info  = STT_FUNC | STB_GLOBAL
         Enc::Push8 (ctx, 0     ); // st_other = STV_DEFAULT
-        Enc::Push16(ctx, 3     ); // st_shndx = `.all`
+        Enc::Push16(ctx, 3     ); // st_shndx = `.text`
         Enc::Push64(ctx, addr  ); // st_value
         Enc::Push64(ctx, 0     ); // st_size  = 0
 
@@ -186,11 +186,11 @@ fn Section::GenSectHdrs(ctx, stuff)
     put progbits_offset = progbits_base_ptr - Config::LOAD_ADDR;
     put progbits_size   = progbits_end_ptr  - progbits_base_ptr;
 
-    Enc::Push32(ctx, HT::Get(map, ".all")   ); // sh_name      = 0
+    Enc::Push32(ctx, HT::Get(map, ".text")  ); // sh_name      = 0
     Enc::Push32(ctx, 1                      ); // sh_type      = SHT_PROGBITS
     Enc::Push64(ctx, 7                      ); // sh_flags     = WAX
     Enc::Push64(ctx, Config::LOAD_ADDR + Tmpl::Consts::HEADER_SIZE
-                                           ); // sh_addr      = LOAD_ADDR
+                                            ); // sh_addr      = LOAD_ADDR
     Enc::Push64(ctx, progbits_offset        ); // sh_offset
     Enc::Push64(ctx, progbits_size          ); // sh_size
     Enc::Push32(ctx, 0                      ); // sh_link      = 0
