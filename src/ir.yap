@@ -13,6 +13,7 @@ seq IR::Op
     LOAD_INT,    // mov rax, arg
     LOAD_STRING, // mov rax, "arg"
     LOAD_STATIC, // mov rax, sizeof(arg)
+    LOAD_FN_PTR, // mov rax, @arg
 
     PUSH,     // push rax
     POP,      // pop  rax
@@ -28,9 +29,10 @@ seq IR::Op
     ENTER,  // enter arg,0
     LEAVE,  // leave; ret
 
-    CALL, // call arg
-    JMP,  // jmp arg
-    JNZ,  // test rax, rax; jnz arg
+    CALL,        // call arg
+    CALL_FN_PTR, // call rax
+    JMP,         // jmp arg
+    JNZ,         // test rax, rax; jnz arg
 
     ADD, // add rax, rbx
     SUB, // sub rax, rbx
@@ -173,10 +175,11 @@ fn IR::PostPatch(ctx, patch_nodes)
         put arg    = node.IR::Node::ARG; 
         put addr   = node.IR::Node::ADDR;
 
-        jump op_string ~ opcode == IR::Op::LOAD_STRING;
-        jump op_jmp    ~ opcode == IR::Op::JMP;
-        jump op_jmp    ~ opcode == IR::Op::JNZ;
-        jump op_call   ~ opcode == IR::Op::CALL;
+        jump op_string      ~ opcode == IR::Op::LOAD_STRING;
+        jump op_jmp         ~ opcode == IR::Op::JMP;
+        jump op_jmp         ~ opcode == IR::Op::JNZ;
+        jump op_call        ~ opcode == IR::Op::CALL;
+        jump op_load_fn_ptr ~ opcode == IR::Op::LOAD_FN_PTR;
         jump loop;
 
         lab op_string;
@@ -193,6 +196,10 @@ fn IR::PostPatch(ctx, patch_nodes)
             Enc::Patch64(ctx, addr, base_ptr);
             jump loop;
 
+		lab op_load_fn_ptr;
+			put target_addr = arg.IR::Node::ADDR;
+			Enc::Patch64(ctx, addr, target_addr);
+			jump loop;
 
         lab op_jmp;
         lab op_jnz;
@@ -268,8 +275,20 @@ lab loop;
     jump asm_shl            ~ opcode == IR::Op::SHL;
     jump asm_neg            ~ opcode == IR::Op::NEG;
     jump asm_float          ~ opcode == IR::Op::FLOAT;
+    jump asm_load_fn_ptr    ~ opcode == IR::Op::LOAD_FN_PTR;
+    jump asm_call_fn_ptr    ~ opcode == IR::Op::CALL_FN_PTR;
 
     Error::PrintError("INTERNAL: Invalid IR opcode %d", [opcode]);
+
+lab asm_load_fn_ptr;
+	put iter.IR::Node::ADDR = 
+		Enc::MOV_R64_IMM64(ctx, Enc::Regs::RAX, 0);
+	Dyn::Push(patch_nodes, iter);
+	jump loop;
+lab asm_call_fn_ptr;
+	Enc::CALL_RM64(ctx, Enc::Regs::RBP, Enc::Mode::DISP32);
+	Enc::Push32(ctx, (1 << 32) - arg);
+	jump loop;
 
 lab asm_ref;
     put iter.IR::Node::ADDR = Enc::Addr(ctx);

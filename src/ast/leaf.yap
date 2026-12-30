@@ -23,6 +23,8 @@ seq Ast::Leaf::Kind
     CHAR,
     SUBEXPR,
     MINUS,
+    LOAD_FN_PTR,
+    CALL_FN_PTR,
 }
 
 
@@ -56,12 +58,31 @@ fn Ast::Leaf::Parse(stream)
     jump minus     ~ (content.0) == '-';
     jump sub_expr  ~ (content.0) == '(';
     jump array     ~ (content.0) == '[';
+    jump fn_ptr    ~ (content.0) == '@';
     jump call      ~ (   next.0) == '(';
     jump dec_lit   ~ Str::IsNumber(content);
     jump hex_lit   ~ ((content.0) == '0') & ((content.1) == 'x');
     jump bin_lit   ~ ((content.0) == '0') & ((content.1) == 'b');
     jump float_lit ~ ((content.0) == '#');
     jump meta;
+
+lab fn_ptr;
+	put subinfo = Lex::Info(stream);
+	put name = Lex::Pop(stream);
+	jump call_fn_ptr ~ Lex::Test(stream, "(", Lex::Kind::PAREN);
+	jump load_fn_ptr;
+
+	lab call_fn_ptr;
+		put subnode = Ast::FnCall::Parse(stream, name);
+
+		return Ast::Leaf::Local::MakeLeaf(
+			subnode, Ast::Leaf::Kind::CALL_FN_PTR, info
+		);
+
+	lab load_fn_ptr;
+		return Ast::Leaf::Local::MakeLeaf(
+			Str::Copy(name), Ast::Leaf::Kind::LOAD_FN_PTR, info
+		);
 
 lab minus;
     put leaf = Ast::Leaf::Parse(stream);
@@ -185,6 +206,7 @@ fn Ast::Leaf::Resolve(node, ctx)
     jump subexpr ~ kind == Ast::Leaf::Kind::SUBEXPR;
     jump minus   ~ kind == Ast::Leaf::Kind::MINUS;
     jump call    ~ kind == Ast::Leaf::Kind::CALL;
+    jump call    ~ kind == Ast::Leaf::Kind::CALL_FN_PTR;
     jump array   ~ kind == Ast::Leaf::Kind::ARRAY;
 
     jump done    ~ kind != Ast::Leaf::Kind::META;
@@ -227,50 +249,63 @@ fn Ast::Leaf::Load(node, ctx)
     put value = node.Ast::Leaf::VALUE;
     put info  = node.Ast::Leaf::INFO;
 
-    jump load_subexpr   ~ kind == Ast::Leaf::Kind::SUBEXPR;
-    jump load_minus     ~ kind == Ast::Leaf::Kind::MINUS;
-    jump load_number    ~ kind == Ast::Leaf::Kind::NUMBER;
-    jump load_var       ~ kind == Ast::Leaf::Kind::VAR;
-    jump load_call      ~ kind == Ast::Leaf::Kind::CALL;
-    jump load_const     ~ kind == Ast::Leaf::Kind::CONST;
-    jump load_string    ~ kind == Ast::Leaf::Kind::STRING;
-    jump load_array     ~ kind == Ast::Leaf::Kind::ARRAY;
-    jump load_char      ~ kind == Ast::Leaf::Kind::CHAR;
+    jump subexpr     ~ kind == Ast::Leaf::Kind::SUBEXPR;
+    jump minus       ~ kind == Ast::Leaf::Kind::MINUS;
+    jump number      ~ kind == Ast::Leaf::Kind::NUMBER;
+    jump var         ~ kind == Ast::Leaf::Kind::VAR;
+    jump call        ~ kind == Ast::Leaf::Kind::CALL;
+    jump const       ~ kind == Ast::Leaf::Kind::CONST;
+    jump string      ~ kind == Ast::Leaf::Kind::STRING;
+    jump array       ~ kind == Ast::Leaf::Kind::ARRAY;
+    jump char        ~ kind == Ast::Leaf::Kind::CHAR;
+    jump load_fn_ptr ~ kind == Ast::Leaf::Kind::LOAD_FN_PTR;
+    jump call_fn_ptr ~ kind == Ast::Leaf::Kind::CALL_FN_PTR;
     Error::LexError(info, "Internal error: meta node while Ast::Leaf::Load");
     jump done;
 
-lab load_minus;
+lab load_fn_ptr;
+	Dyn::Push(
+		ctx.Ctx::Global::CALL_TABLE,
+		IR::Emit(ctx, IR::Op::LOAD_FN_PTR, value),
+	);
+	jump done;
+
+lab call_fn_ptr;
+	Ast::FnCall::LoadFnPtrCall(value, ctx);
+	jump done;
+
+lab minus;
     Ast::Leaf::Load(value, ctx);
     IR::Emit(ctx, IR::Op::NEG, value);
     jump done;
 
-lab load_char;   
-lab load_number;
+lab char;   
+lab number;
     IR::Emit(ctx, IR::Op::LOAD_INT, value);
     jump done;
-lab load_const;
+lab const;
     put const = HT::Get(ctx.Ctx::Global::CONSTS, value);
     IR::Emit(ctx, IR::Op::LOAD_INT, const);
     jump done;
-lab load_var;
+lab var;
     jump var_not_exist ~ Bool::Not(Ctx::VarExists(ctx, value));
     put addr = Ctx::VarLookup(ctx, value);
     IR::Emit(ctx, IR::Op::LOAD_LOCAL, addr);
     jump done;
 
-lab load_subexpr;
+lab subexpr;
     Ast::Expr::Load(value, ctx);
     jump done;
 
-lab load_call;
+lab call;
     Ast::FnCall::Load(value, ctx);
     jump done;
 
-lab load_string;
+lab string;
     IR::Emit(ctx, IR::Op::LOAD_STRING, value);
     jump done;
 
-lab load_array;
+lab array;
     put value_count = Dyn::Size(value);
     IR::Emit(ctx, IR::Op::LOAD_STATIC, value_count);
     IR::Emit(ctx, IR::Op::PUSH);

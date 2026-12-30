@@ -149,6 +149,12 @@ fn Enc::FCRT_OP_REL32(ctx, op, rel32)
 fn Enc::CALL_REL32(ctx, rel32) { return Enc::FCRT_OP_REL32(ctx, 0xe8, rel32); }
 fn Enc::JUMP_REL32(ctx, rel32) { return Enc::FCRT_OP_REL32(ctx, 0xe9, rel32); }
 
+fn Enc::CALL_RM64(ctx, reg, mod)
+{
+	Enc::Push8(ctx, 0xff);
+	Enc::MODRM(ctx, mod, reg, 2);
+}
+
 seq Enc::JCC { JNZ = 0x85, }
 fn  Enc::JCC_REL32(ctx, rel32, cc)
 {

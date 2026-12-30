@@ -85,13 +85,10 @@ lab pass;
 }
 
 
-fn Ast::FnCall::Load(node, ctx)
+fn Ast::FnCall::LoadParams(node, ctx)
 {
-    put name   = node.Ast::FnCall::NAME;
     put params = node.Ast::FnCall::PARAMS;
     put param_count = Dyn::Size(params);
-
-    Ast::FnCall::Validate(node, ctx);
 
     // push call results
     put i = 0;
@@ -113,6 +110,14 @@ fn Ast::FnCall::Load(node, ctx)
         IR::Emit(ctx, IR::Op::STORE_PARAM, i);
         jump pop_loop;
     lab pop_done;
+}
+
+fn Ast::FnCall::Load(node, ctx)
+{
+    Ast::FnCall::LoadParams(node, ctx);
+    Ast::FnCall::Validate  (node, ctx);
+
+    put name = node.Ast::FnCall::NAME;
     
     jump syscall ~ node.Ast::FnCall::SYSCALL;
         Dyn::Push(
@@ -125,11 +130,34 @@ fn Ast::FnCall::Load(node, ctx)
         IR::Emit(ctx, IR::Op::SYSCALL);
         jump done;
 
-
 lab done;
 }
 
 
+// this is quite horrible.
+// piggy-backing off of the existing
+// call infrastructure is bad and ugly,
+// but i don't care! i don't care! 
+//      --- SIC VITA EST ---
+fn Ast::FnCall::LoadFnPtrCall(node, ctx)
+{
+	put var_name = node.Ast::FnCall::NAME;
+	Ast::FnCall::LoadParams(node, ctx);
+
+	jump var_not_exist ~ Bool::Not(Ctx::VarExists(ctx, var_name));
+	put addr = Ctx::VarLookup(ctx, var_name);
+	IR::Emit(ctx, IR::Op::CALL_FN_PTR, addr);
+	jump done;
+
+lab var_not_exist;
+	Error::LexError(
+		node.Ast::FnCall::INFO,
+		"Variable `%s` not defined in function pointer call",
+		[var_name],
+	);
+	
+lab done;
+}
 
 
 fn Ast::FnCall::Void(node)
