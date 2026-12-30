@@ -1,21 +1,16 @@
 
 use "lib/debug.yap"
 
+fn add(a, b)
+{
+	return a + b;
+}
 
 fn main()
 {
-	test();
-	test();
-	test();
-
-}
-
-fn test()
-{
-	auto 10 ~ a;
-	auto  5 ~ b;
-	auto 10 ~ c;
-	print("%d %d %d\n", [a - a, a - b, a - c]);
+	put fn_ptr = @add;
+	put res    = @fn_ptr(2, 3);
+	print("res: %d\n", [res]);
 }
 
 
