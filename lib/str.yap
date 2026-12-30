@@ -208,7 +208,7 @@ fn Str::IsNumber(str)
 
 
 
-fn Str::Format(buffer, pattern, args)
+fn weak Str::Format(buffer, pattern, args)
 {
     lab loop;
         put char = pattern.0; put pattern = pattern : 1;
