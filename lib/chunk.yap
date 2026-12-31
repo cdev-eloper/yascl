@@ -61,10 +61,8 @@ lab done;
 // --- user heap ---
 fn Chunk::New(words)
 {
-    jump size_non_zero ~ words;
-    return 0;
+    jump guard_zero_words ~ words == 0;
 
-lab size_non_zero;
     put need = ((words + Chunk::FB - 1) / Chunk::FB) + 1;
     Chunk::Local::Init(); // make sure heap is initialized.
 
@@ -115,6 +113,10 @@ lab done;
     put base = curr : Chunk::FB;
 
     return base;
+
+lab guard_zero_words;
+    return Mem::NULL;
+
 }
 
 
