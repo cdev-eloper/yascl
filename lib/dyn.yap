@@ -55,6 +55,7 @@ fn Dyn::Void(list)
 
 fn Dyn::Recap(list, cap)
 {
+    jump invalid ~ cap == 0;
     jump invalid ~ cap < list.Dyn::SIZE;
 
     put container = Chunk::New(cap);

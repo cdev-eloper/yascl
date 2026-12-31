@@ -1,7 +1,6 @@
 
 - compiler
-	- function pointers
-		- label pointers?
+	- label pointers?
 	- ( operator precedence )
 		- maybe not
 
