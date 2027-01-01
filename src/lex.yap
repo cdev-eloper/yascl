@@ -270,8 +270,8 @@ fn Lex::Tokenize(path)
             lab force_write;
             put iter.0 = char;
             put iter = iter : 1;
-            put iter.0 = '\0'; //make buffer valid string
         lab skip_write;
+        put iter.0 = '\0'; //make buffer valid string
 
         // escapement sequence can only be active
         // after it's been previously inactive.
